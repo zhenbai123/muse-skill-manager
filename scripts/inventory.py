@@ -16,6 +16,7 @@ from pathlib import Path
 DEFAULT_DIRS = ["/opt/muse/skills", "~/workspace/custom-skills"]
 
 CATEGORIES = [
+    ("技能管理", ["技能管理", "盘点", "skill-manager", "技能中心"]),
     ("视频制作", ["视频", "video", "剪辑", "动画", "film", "podcast", "播客"]),
     ("图片设计", ["图片", "图像", "生图", "写真", "设计", "image", "photo", "poster", "avatar", "头像"]),
     ("AI 创作", ["写作", "文案", "提示词", "prompt", "创作", "小说", "剧本", "writing"]),
@@ -100,6 +101,11 @@ def scan_dir(root):
             "has_templates": (folder / "templates").is_dir(),
             "mentions_key_or_payment": any(
                 k in description.lower() for k in KEY_HINTS),
+            "source_type": "custom" if "custom-skills" in str(root) else "system",
+            "intro": re.split(r"[。！？.!?]", description)[0][:80] if description else "",
+            "call_example": f"用 ${name} 帮我处理一下",
+            # 仅为说明文件字节数的粗略量级，不是实际 Token 消耗
+            "context_size_hint_bytes": stat.st_size,
             "frontmatter_ok": bool(meta.get("name") and description),
             # 查不到就标 unknown，不编造
             "last_used": "unknown",
@@ -137,6 +143,45 @@ def mark_health(skills):
     return skills
 
 
+OVERLAP_GROUPS = [
+    ("视频生成/提示词", ["视频", "video", "seedance", "动画"]),
+    ("X 内容读取", ["x-post", "xkit", "twitter", "推特"]),
+    ("X 稿件写作", ["drafting", "仿写", "项目介绍", "清单改写"]),
+    ("图片提示词", ["写真", "反推", "生图", "image"]),
+]
+
+
+def overlap_candidates(skills):
+    """同主题多技能只列为重叠候选供人工确认，不自动判重复。"""
+    groups = []
+    for label, keywords in OVERLAP_GROUPS:
+        members = [s["name"] for s in skills
+                   if s.get("source_type") == "custom"
+                   and any(k in f"{s['name']} {s.get('description','')}".lower()
+                           for k in keywords)]
+        if len(members) > 1:
+            groups.append({"topic": label, "skills": members})
+    return groups
+
+
+def scan_extras():
+    """原帖要求一并盘点：开源项目、脚本、定时任务、全局规则（只报名称/数量）。"""
+    ws = Path("~/workspace").expanduser()
+    projects = sorted(d.name for d in ws.iterdir()
+                      if d.is_dir() and (d / ".git").exists()) if ws.is_dir() else []
+    cron_dir = ws / "cron.d"
+    crons = []
+    if cron_dir.is_dir():
+        for sub in sorted(cron_dir.iterdir()):
+            if sub.is_dir() and not sub.name.startswith("_"):
+                crons.extend(f"{sub.name}/{f.name}" for f in sorted(sub.iterdir())
+                             if f.is_file())
+    rules = [name for name in ("AGENTS.md", "SOUL.md", "USER.md", "MEMORY.md")
+             if (Path("~").expanduser() / name).exists()]
+    return {"git_projects": projects, "cron_jobs": crons,
+            "global_rule_files": rules}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Muse 技能只读盘点")
     parser.add_argument("--dir", action="append", default=[],
@@ -169,6 +214,11 @@ def main():
         summary["by_health"][s["health"]] = \
             summary["by_health"].get(s["health"], 0) + 1
 
+    summary["overlap_candidates"] = overlap_candidates(all_skills)
+    summary["extras"] = scan_extras()
+    summary["custom_total"] = sum(1 for s in all_skills
+                                  if s.get("source_type") == "custom")
+    summary["system_total"] = summary["total"] - summary["custom_total"]
     payload = {"summary": summary, "skills": all_skills}
     if args.json:
         Path(args.json).write_text(
@@ -192,6 +242,17 @@ def main():
                 f"| {s.get('name', s['folder'])} | {s.get('category', '其他')} "
                 f"| {icon.get(s['health'], '⚪')} | {s.get('skill_md_bytes', 0)} B "
                 f"| {desc} |")
+        lines += ["", "## 功能重叠候选（人工确认，不自动判重复）", ""]
+        for g in summary["overlap_candidates"]:
+            lines.append(f"- {g['topic']}：{', '.join(g['skills'])}")
+        lines += ["", "## 自定义技能调用示例（一键复制）", ""]
+        for s in all_skills:
+            if s.get("source_type") == "custom":
+                lines.append(f"- {s['name']}：`{s['call_example']}`")
+        lines += ["", "## 附带盘点", "",
+                  f"- Git 项目：{', '.join(summary['extras']['git_projects']) or '无'}",
+                  f"- 定时任务文件：{len(summary['extras']['cron_jobs'])} 个",
+                  f"- 全局规则文件：{', '.join(summary['extras']['global_rule_files'])}"]
         Path(args.md).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     print(json.dumps(summary, ensure_ascii=False, indent=2))
