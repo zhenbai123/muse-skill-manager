@@ -28,6 +28,16 @@ CATEGORIES = [
     ("生活服务", ["购物", "shopping", "外卖", "food", "groceries", "机票", "flight", "酒店", "hotel", "餐厅", "restaurant", "健康", "health", "健身", "fitness", "旅行", "trip", "travel", "ticket", "票"]),
 ]
 
+def _load_intro_zh():
+    path = Path(__file__).resolve().parent.parent / "references" / "intro-zh.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+INTRO_ZH = _load_intro_zh()
+
 KEY_HINTS = ["api key", "api_key", "token", "密钥", "付费", "订阅", "收费"]
 
 
@@ -103,6 +113,7 @@ def scan_dir(root):
                 k in description.lower() for k in KEY_HINTS),
             "source_type": "custom" if "custom-skills" in str(root) else "system",
             "intro": re.split(r"[。！？.!?]", description)[0][:80] if description else "",
+            "intro_zh": INTRO_ZH.get(name, ""),
             "call_example": f"用 ${name} 帮我处理一下",
             # 仅为说明文件字节数的粗略量级，不是实际 Token 消耗
             "context_size_hint_bytes": stat.st_size,
@@ -237,7 +248,7 @@ def main():
         icon = {"green": "🟢", "yellow": "🟡", "orange": "🟠",
                 "red": "🔴", "unknown": "⚪"}
         for s in all_skills:
-            desc = (s.get("description") or "（无描述）")[:60].replace("|", "｜")
+            desc = (s.get("intro_zh") or s.get("description") or "（无描述）")[:60].replace("|", "｜")
             lines.append(
                 f"| {s.get('name', s['folder'])} | {s.get('category', '其他')} "
                 f"| {icon.get(s['health'], '⚪')} | {s.get('skill_md_bytes', 0)} B "
