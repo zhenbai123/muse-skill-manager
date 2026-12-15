@@ -42,7 +42,7 @@ python3 scripts/inventory.py --json inventory.json --md inventory.md
 - 自定义技能目录 `~/workspace/custom-skills/`
 - 用户额外指定的目录（`--dir` 可多次传入）
 
-每个技能采集：名称、一句话中文介绍、来源类型（系统/自定义）、来源目录、SKILL.md 大小与修改时间、是否含 scripts/references/templates、是否提到 API Key/付费、可一键复制的调用示例。系统技能常无 frontmatter，用首段正文兜底介绍；仍无描述的单独标注，不猜用途。
+每个技能采集：名称、原文介绍 intro、中文介绍 intro_zh（references/intro-zh.json 映射）、原仓库链接 source_url（references/source-urls.json 映射，核实不了留空绝不编）、来源类型（系统/自定义）、来源目录、SKILL.md 大小与修改时间、是否含 scripts/references/templates、是否提到 API Key/付费、可一键复制的调用示例。系统技能常无 frontmatter，用首段正文兜底介绍；仍无描述的单独标注，不猜用途。
 
 脚本同时附带盘点（extras）：workspace 下带 .git 的开源项目、cron.d 定时任务文件、全局规则文件（AGENTS.md、SOUL.md、USER.md、MEMORY.md），只报名称与数量，不读内容、不报凭据。
 
@@ -63,14 +63,16 @@ python3 scripts/inventory.py --json inventory.json --md inventory.md
 
 ### 4. 生成管理面板
 
-用盘点结果创建一个 Muse 空间（Space），兼容手机和电脑：
+用户说「启用 / 盘点技能 / 做技能管理面板」时，用盘点结果创建一个 Muse 空间（Space），兼容手机和电脑，严格按 [references/panel-spec.md](references/panel-spec.md) 的规格生成（与作者自己的面板一致）：
 
-- 顶部统计：技能总数、常用数量、闲置数量、疑似重复数量
-- 卡片式布局：每张卡含技能名称、来源、一句话中文介绍、可一键复制的调用示例、健康状态色标、是否需要 API Key/付费、说明文件大小
-- 支持关键词搜索、分类筛选、星标收藏、个人备注
-- 数据保存为结构化档案 `~/workspace/skill-manager/inventory.json`，提供一键刷新：重新跑盘点脚本、与上次档案对比（新增/消失/健康状态变化）并更新面板
-
-调用示例要写用户能直接照着说的话，例如「用 $技能名 帮我……」，不要写内部命令。
+- 顶部统计：技能总数、自定义/系统自带数量、健康分布（绿黄橙红）、功能重叠候选组数
+- 卡片式布局：健康色标、技能名、分类与来源标签、健康状态文字；有原仓库链接（source_url）时技能名可点击跳转原仓库，没有的不编链接
+- 介绍中英双语：中文介绍（intro_zh，映射见 references/intro-zh.json）主显示，原文介绍小字跟随，两者相同只显示中文；新技能不在映射里时先补中文介绍再生成面板
+- 每张卡含说明文件大小、是否含脚本/参考资料、是否提及 Key/付费、使用记录（无记录标「使用记录未知」）
+- 支持关键词搜索（技能名与中英文介绍都可搜）、分类筛选、来源筛选、星标收藏、个人备注，星标备注保存状态
+- 可一键复制调用示例，复制后有反馈；调用示例写用户能直接照着说的话，例如「用 $技能名 帮我……」，不要写内部命令
+- 底部区块：功能重叠候选、附带盘点（Git 项目/定时任务/全局规则文件，只报名称数量）
+- 数据保存为结构化档案 `~/workspace/skill-manager/inventory.json`，面板带「重新盘点」：只读重扫、与上次对比（新增/消失/健康状态变化）并更新面板，星标备注保留；不默认装每日自动刷新，用户明确要求才加
 
 ### 5. 汇报与建议
 
