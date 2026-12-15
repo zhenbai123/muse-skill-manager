@@ -38,6 +38,17 @@ def _load_intro_zh():
 
 INTRO_ZH = _load_intro_zh()
 
+
+def _load_source_urls():
+    path = Path(__file__).resolve().parent.parent / "references" / "source-urls.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+SOURCE_URLS = _load_source_urls()
+
 KEY_HINTS = ["api key", "api_key", "token", "密钥", "付费", "订阅", "收费"]
 
 
@@ -114,6 +125,7 @@ def scan_dir(root):
             "source_type": "custom" if "custom-skills" in str(root) else "system",
             "intro": re.split(r"[。！？.!?]", description)[0][:80] if description else "",
             "intro_zh": INTRO_ZH.get(name, ""),
+            "source_url": SOURCE_URLS.get(name, ""),
             "call_example": f"用 ${name} 帮我处理一下",
             # 仅为说明文件字节数的粗略量级，不是实际 Token 消耗
             "context_size_hint_bytes": stat.st_size,
